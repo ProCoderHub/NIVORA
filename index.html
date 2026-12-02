@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <link rel="manifest" href="./manifest.json">
+  <title>NIVORA Messenger</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080d1b;--panel:#111a30;--line:#293858;--text:#edf3ff;--muted:#9aabc9;--a:#8b7cff;--b:#35d6c2}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0,#1c2850 0,transparent 36%),var(--bg);color:var(--text);font:15px system-ui,sans-serif;min-height:100vh}
+    .wrap{max-width:1050px;margin:auto;padding:16px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .brand{font-size:26px;font-weight:850;letter-spacing:3px;background:linear-gradient(90deg,var(--a),var(--b));color:transparent;background-clip:text}
+    .muted{color:var(--muted)}.small{font-size:12px}.status{min-height:24px;color:var(--b);overflow-wrap:anywhere}
+    .card{background:linear-gradient(145deg,#141e36,#0e172b);border:1px solid var(--line);border-radius:18px;padding:18px;margin:12px 0}
+    .grid{display:grid;grid-template-columns:1fr 1.4fr;gap:14px}.stack{display:grid;gap:9px}.row{display:flex;gap:8px;align-items:center}
+    input{width:100%;min-width:0;background:#091226;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:12px;font:inherit}
+    button{border:0;border-radius:11px;padding:11px 15px;background:linear-gradient(90deg,#7568ed,#24bfae);color:white;font-weight:700}
+    button.secondary{background:#243250;border:1px solid var(--line)}button.danger{background:#672c42}
+    button:disabled{opacity:.5}.item{padding:11px;border:1px solid var(--line);border-radius:12px;margin:7px 0;background:#0b1428}
+    .chatlog{height:320px;overflow:auto;padding:10px;background:#091226;border:1px solid var(--line);border-radius:13px}
+    .bubble{max-width:85%;padding:10px 12px;border-radius:14px;margin:7px 0;background:#202d4a;overflow-wrap:anywhere}
+    .mine{margin-left:auto;background:#344079}.notice{padding:11px;border-radius:12px;background:#2b2544;color:#dcd6ff;font-size:13px}
+    .hidden{display:none!important}.pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted)}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}.wrap{padding:12px}.chatlog{height:260px}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div><div class="brand">NIVORA</div><div class="muted small">Connect privately. Stay in control.</div></div>
+    <button id="logout" class="secondary hidden">Logout</button>
+  </header>
+  <div id="status" class="status">NIVORA शुरू हो रहा है…</div>
+
+  <section id="auth" class="card">
+    <h2>Welcome to NIVORA</h2><p class="muted">Email से account बनाएं या login करें।</p>
+    <div class="stack">
+      <input id="email" type="email" placeholder="Email address" autocomplete="email">
+      <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+      <div class="row"><button id="signup">Create account</button><button id="login" class="secondary">Login</button></div>
+    </div>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap">
+        <div><div class="muted small">Your NIVORA ID</div><strong id="myid">Preparing…</strong></div>
+        <span class="pill">Free Firebase text chat</span>
+      </div>
+    </div>
+    <div class="grid">
+      <aside>
+        <div class="card"><h3>Add friend</h3><div class="stack">
+          <input id="friendid" placeholder="Friend NIVORA ID">
+          <button id="sendreq">Send request</button>
+        </div></div>
+        <div class="card"><h3>Incoming requests</h3><div id="requests" class="muted small">No requests</div></div>
+        <div class="card"><h3>Friends</h3><div id="friends" class="muted small">No friends yet</div></div>
+      </aside>
+      <section>
+        <div class="card">
+          <h3 id="chatTitle">Choose a friend</h3>
+          <div id="chatlog" class="chatlog"></div>
+          <div class="row" style="margin-top:9px"><input id="message" placeholder="Write a message…" maxlength="4000"><button id="sendmsg">Send</button></div>
+        </div>
+        <div class="notice">महत्वपूर्ण: यह शुरुआती text-chat संस्करण है। Messages plaintext हैं, E2EE नहीं। Sensitive/private बातें यहाँ न भेजें।</div>
+      </section>
+    </div>
+  </section>
+  <footer class="muted small" style="padding:18px 4px">NIVORA starter · Security features must be tested before public use.</footer>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import { getDatabase, ref, get, set, update, onValue, push, query, limitToLast } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyASh2Due4edOqk4Dqyk5FiiWpmYKOYTtnA",
+  authDomain: "nivora-2fc8c.firebaseapp.com",
+  databaseURL: "https://nivora-2fc8c-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "nivora-2fc8c",
+  storageBucket: "nivora-2fc8c.firebasestorage.app",
+  messagingSenderId: "131418334016",
+  appId: "1:131418334016:web:e5b7072318c45f6cff50a5"
+};
+
+const $ = id => document.getElementById(id);
+const say = message => { $("status").textContent = message; };
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+let currentUser = null;
+let profile = null;
+let selectedFriend = null;
+let stopChat = null;
+let stopFriends = null;
+let stopRequests = null;
+
+function makeNivoraId() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let id = "NIV";
+  for (let i = 0; i < 8; i++) id += chars[Math.floor(Math.random() * chars.length)];
+  return id;
+}
+
+async function createOrLoadProfile(user) {
+  const userRef = ref(db, `users/${user.uid}`);
+  const snap = await get(userRef);
+  if (snap.exists()) {
+    const old = snap.val();
+    const safeProfile = {
+      uid: user.uid,
+      id: old.id || makeNivoraId(),
+      name: old.name || (user.email ? user.email.split("@")[0] : "NIVORA User")
+    };
+    await set(userRef, safeProfile);
+    await set(ref(db, `directory/${user.uid}`), safeProfile);
+    return safeProfile;
+  }
+  const newProfile = {
+    uid: user.uid,
+    id: makeNivoraId(),
+    name: user.email ? user.email.split("@")[0] : "NIVORA User"
+  };
+  await set(userRef, newProfile);
+  await set(ref(db, `directory/${user.uid}`), newProfile);
+  return newProfile;
+}
+
+function stopListeners() {
+  if (stopChat) stopChat();
+  if (stopFriends) stopFriends();
+  if (stopRequests) stopRequests();
+  stopChat = stopFriends = stopRequests = null;
+}
+
+function renderRequests(allRequests) {
+  const target = $("requests");
+  target.innerHTML = "";
+  let count = 0;
+  Object.entries(allRequests || {}).forEach(([fromUid, recipients]) => {
+    Object.entries(recipients || {}).forEach(([toUid, request]) => {
+      if (toUid !== currentUser.uid || request.status !== "pending") return;
+      count++;
+      const item = document.createElement("div");
+      item.className = "item";
+      item.innerHTML = `<div>${esc(request.fromId || fromUid)}</div><div class="row" style="margin-top:8px"><button class="secondary">Accept</button><button class="danger">Reject</button></div>`;
+      item.querySelector(".secondary").onclick = () => acceptRequest(fromUid, toUid);
+      item.querySelector(".danger").onclick = () => rejectRequest(fromUid, toUid);
+      target.append(item);
+    });
+  });
+  if (!count) target.textContent = "No requests";
+}
+
+async function acceptRequest(fromUid, toUid) {
+  try {
+    // Rules permit the receiver to write the sender's friend link while the request is pending.
+    await set(ref(db, `friends/${fromUid}/${toUid}`), true);
+    await set(ref(db, `friends/${toUid}/${fromUid}`), true);
+    await update(ref(db, `requests/${fromUid}/${toUid}`), { status: "accepted" });
+    say("Friend request accepted.");
+  } catch (error) { say("Accept error: " + error.message); }
+}
+
+async function rejectRequest(fromUid, toUid) {
+  try {
+    await update(ref(db, `requests/${fromUid}/${toUid}`), { status: "rejected" });
+    say("Request rejected.");
+  } catch (error) { say("Reject error: " + error.message); }
+}
+
+async function sendFriendRequest() {
+  if (!currentUser) return;
+  const friendId = $("friendid").value.trim().toUpperCase();
+  if (!friendId) { say("Friend NIVORA ID लिखिए।"); return; }
+  if (friendId === profile.id) { say("अपनी ही ID add नहीं कर सकते।"); return; }
+  try {
+    const directorySnap = await get(ref(db, "directory"));
+    const directory = directorySnap.val() || {};
+    const match = Object.entries(directory).find(([, item]) => String(item.id || "").toUpperCase() === friendId);
+    if (!match) { say("यह NIVORA ID नहीं मिली। दोस्त से ID दोबारा पूछें।"); return; }
+    const [toUid, friend] = match;
+    const existing = await get(ref(db, `friends/${currentUser.uid}/${toUid}`));
+    if (existing.val() === true) { say("यह पहले से आपका friend है।"); return; }
+    const requestSnap = await get(ref(db, `requests/${currentUser.uid}/${toUid}`));
+    if (requestSnap.exists() && requestSnap.val().status === "pending") { say("Request पहले से भेजी जा चुकी है।"); return; }
+    await set(ref(db, `requests/${currentUser.uid}/${toUid}`), {
+      from: currentUser.uid,
+      to: toUid,
+      fromId: profile.id,
+      toId: friend.id,
+      status: "pending",
+      createdAt: Date.now()
+    });
+    $("friendid").value = "";
+    say("Friend request भेज दी गई।");
+  } catch (error) { say("Request error: " + error.message); }
+}
+
+function listenFriends() {
+  if (stopFriends) stopFriends();
+  stopFriends = onValue(ref(db, `friends/${currentUser.uid}`), async snapshot => {
+    const friends = snapshot.val() || {};
+    const target = $("friends");
+    target.innerHTML = "";
+    const entries = Object.entries(friends).filter(([, yes]) => yes === true);
+    if (!entries.length) { target.textContent = "No friends yet"; return; }
+    for (const [friendUid] of entries) {
+      let friend = null;
+      try {
+        const friendSnap = await get(ref(db, `directory/${friendUid}`));
+        friend = friendSnap.val();
+      } catch (_) {}
+      const button = document.createElement("button");
+      button.className = "secondary";
+      button.style.display = "block";
+      button.style.margin = "6px 0";
+      button.textContent = friend ? `${friend.name} (${friend.id})` : friendUid;
+      button.onclick = () => loadChat({ uid: friendUid, id: friend?.id || friendUid, name: friend?.name || friendUid });
+      target.append(button);
+    }
+  }, error => say("Friends read error: " + error.message));
+}
+
+function listenRequests() {
+  if (stopRequests) stopRequests();
+  stopRequests = onValue(ref(db, "requests"), snapshot => renderRequests(snapshot.val() || {}), error => say("Requests read error: " + error.message));
+}
+
+function loadChat(friend) {
+  selectedFriend = friend;
+  $("chatTitle").textContent = friend.name || friend.id;
+  $("chatlog").innerHTML = "";
+  if (stopChat) stopChat();
+  const messagesRef = query(ref(db, `chats/${currentUser.uid}/${friend.uid}`), limitToLast(100));
+  stopChat = onValue(messagesRef, snapshot => {
+    const messages = snapshot.val() || {};
+    $("chatlog").innerHTML = Object.values(messages).sort((a,b) => (a.createdAt || 0) - (b.createdAt || 0)).map(message =>
+      `<div class="bubble ${message.sender === currentUser.uid ? "mine" : ""}">${esc(message.text || "")}<div class="small muted">${new Date(message.createdAt || 0).toLocaleString()}</div></div>`
+    ).join("");
+    $("chatlog").scrollTop = $("chatlog").scrollHeight;
+  }, error => say("Chat read error: " + error.message));
+}
+
+async function sendMessage() {
+  if (!currentUser || !selectedFriend) { say("पहले Friends में से किसी को चुनिए।"); return; }
+  const text = $("message").value.trim();
+  if (!text) return;
+  try {
+    const message = { sender: currentUser.uid, text, createdAt: Date.now() };
+    const ownRef = ref(db, `chats/${currentUser.uid}/${selectedFriend.uid}`);
+    const newMessageRef = push(ownRef);
+    const messageId = newMessageRef.key;
+    const updates = {};
+    updates[`chats/${currentUser.uid}/${selectedFriend.uid}/${messageId}`] = message;
+    updates[`chats/${selectedFriend.uid}/${currentUser.uid}/${messageId}`] = message;
+    await update(ref(db), updates);
+    $("message").value = "";
+    say("Message sent.");
+  } catch (error) { say("Message error: " + error.message); }
+}
+
+$("signup").onclick = async () => {
+  const email = $("email").value.trim(), password = $("password").value;
+  if (!email || !password) { say("Email और password भरें।"); return; }
+  try { await createUserWithEmailAndPassword(auth, email, password); }
+  catch (error) { say("Signup error: " + error.message); }
+};
+$("login").onclick = async () => {
+  const email = $("email").value.trim(), password = $("password").value;
+  if (!email || !password) { say("Email और password भरें।"); return; }
+  try { await signInWithEmailAndPassword(auth, email, password); }
+  catch (error) { say("Login error: " + error.message); }
+};
+$("logout").onclick = () => signOut(auth);
+$("sendreq").onclick = sendFriendRequest;
+$("sendmsg").onclick = sendMessage;
+$("message").addEventListener("keydown", event => { if (event.key === "Enter") sendMessage(); });
+
+onAuthStateChanged(auth, async user => {
+  stopListeners();
+  currentUser = user;
+  $("auth").classList.toggle("hidden", !!user);
+  $("app").classList.toggle("hidden", !user);
+  $("logout").classList.toggle("hidden", !user);
+  if (!user) { $("myid").textContent = "—"; say("Login या नया account बनाइए।"); return; }
+  $("myid").textContent = "Loading…";
+  say("Firebase profile लोड हो रहा है…");
+  try {
+    profile = await createOrLoadProfile(user);
+    $("myid").textContent = profile.id;
+    listenRequests();
+    listenFriends();
+    say("NIVORA connected. आपकी ID तैयार है।");
+  } catch (error) {
+    $("myid").textContent = "Profile error";
+    say("Profile/Database error: " + error.message);
+  }
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(error => console.error("Service worker error:", error));
+  });
+}
+</script>
+</body>
+</html>
