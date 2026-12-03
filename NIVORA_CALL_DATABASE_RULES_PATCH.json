@@ -1,0 +1,12 @@
+{
+  "calls": {
+    "$callee": {
+      ".read": "auth != null && auth.uid === $callee",
+      "$callId": {
+        ".read": "auth != null && (auth.uid === $callee || auth.uid === data.child('caller').val())",
+        ".write": "auth != null && ((auth.uid === newData.child('caller').val() && newData.child('callee').val() === $callee && !data.exists()) || (data.exists() && data.child('callee').val() === $callee && (auth.uid === $callee || auth.uid === data.child('caller').val())))",
+        ".validate": "newData.hasChildren(['id','caller','callee','mode','status','createdAt']) && newData.child('id').val() === $callId && newData.child('callee').val() === $callee && newData.child('caller').isString() && newData.child('mode').isString() && (newData.child('mode').val() === 'audio' || newData.child('mode').val() === 'video') && newData.child('status').isString()"
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+NIVORA – Install और Test Guide (Hindi)
+
+1. ZIP Extract करें और NIVORA-main folder खोलें।
+2. index.html, manifest.json, sw.js और icons को एक ही folder structure में रखें।
+3. इसे HTTPS hosting पर deploy करें। Camera/Microphone केवल secure context (HTTPS या localhost) में उपलब्ध होते हैं।
+4. Firebase Console > Authentication में Email/Password provider enabled होना चाहिए।
+5. Firebase Console > Realtime Database > Rules में अपने मौजूदा Rules का backup लें।
+6. NIVORA_CALL_DATABASE_RULES_PATCH.json के calls section को root rules object के अंदर merge करें। पूरा rules document replace न करें और duplicate calls node न बनाएँ।
+7. इस build में small compressed photo message के लिए मौजूदा chats message rule में media string की सीमा कम से कम 210000 characters होनी चाहिए। Presence rules में state online/offline और lastChanged number स्वीकार होना चाहिए।
+8. दो अलग test accounts बनाएं। Friend request accept करें। एक user दूसरे का chat खोलकर Voice Call या Video Call दबाए। दूसरे device/browser पर incoming call accept करें।
+9. Browser में Microphone/Camera permission Allow करें।
+
+महत्वपूर्ण सीमाएँ:
+- Call feature one-to-one है। Group Chat नहीं है।
+- Calls WebRTC + Firebase signaling से हैं। STUN configured है, TURN नहीं; कुछ mobile networks पर call connect नहीं हो सकती।
+- Photo message compress होकर Realtime Database में जाता है और लगभग 200 KB तक सीमित है। Video/file cloud upload शामिल नहीं है।
+- Messages plaintext हैं, E2EE नहीं। Sensitive information साझा न करें।
+- Push notifications, secure admin dashboard, unique username backend, reactions और message edit/delete अभी शामिल नहीं हैं।
+- केवल Rules Publish करने से नए frontend features नहीं आएँगे; updated files को HTTPS hosting पर deploy करना होगा।

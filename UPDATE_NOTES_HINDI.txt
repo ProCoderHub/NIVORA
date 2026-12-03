@@ -1,0 +1,29 @@
+NIVORA – SPARK PLAN FEATURE UPDATE
+
+इस ZIP में:
+- मौजूदा one-to-one login, friends, chat और voice/video calling code रखा गया है।
+- हर button पर tap/click feedback animation जोड़ी गई है।
+- Message reaction UI (👍 ❤️ 😂) जोड़ा गया है।
+- अपने भेजे message के Edit/Delete controls जोड़े गए हैं।
+- Username save में Realtime Database runTransaction reservation जोड़ी गई है।
+- Group Chat शामिल नहीं है।
+
+महत्वपूर्ण सीमाएँ:
+1. आपके वर्तमान Realtime Database screenshot में chat write rule नई message creation तक सीमित दिखता है।
+   इसलिए Edit/Delete/Reactions का नया UI नियम बदलने तक database द्वारा reject हो सकता है।
+   SPARK_RULES_PATCH_HINDI.txt पढ़ें। मौजूदा पूरे rules JSON के बिना chat write rule को
+   बदलना जानबूझकर शामिल नहीं किया गया है।
+2. Username reservation के लिए usernames rule node जोड़ना आवश्यक है।
+3. E2EE अभी लागू नहीं है। Message content plaintext है। इसे private encrypted messenger न समझें।
+4. Firebase Cloud Messaging के लिए service worker/VAPID setup और notification delivery configuration
+   इस ZIP में पूरी तरह configure नहीं है।
+5. Spark plan पर Firebase Storage upload उपलब्ध नहीं है; इसलिए cloud video/file upload शामिल नहीं।
+6. Secure Admin dashboard और server-side admin roles शामिल नहीं हैं।
+7. TURN relay शामिल नहीं है। कुछ networks पर calls connect न हों।
+8. यह source-level update है; real Android device, Firebase Emulator और production deployment test नहीं हुए।
+
+Install:
+- पुराने project का backup रखें।
+- ZIP extract करें और NIVORA-main folder के files अपनी HTTPS hosting पर deploy करें।
+- Rules को बिना backup/जाँच replace या public न करें।
+- पहले दो test accounts से login, friend request और chat जाँचें।

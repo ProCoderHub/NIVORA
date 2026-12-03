@@ -1,0 +1,35 @@
+NIVORA – SPARK PLAN RULES PATCH (READ FIRST)
+
+आपके भेजे screenshot में Spark plan और मौजूदा RTDB rules दिख रहे हैं।
+मौजूदा root rules को पूरा replace न करें। पहले Rules का backup लें।
+
+1) Username reservation
+नीचे का "usernames" node अपने मौजूदा root "rules" object के अंदर जोड़ें
+(यदि पहले से usernames node है तो duplicate न जोड़ें):
+
+"usernames": {
+  "$username": {
+    ".read": "auth != null",
+    ".write": "auth != null && (!data.exists() || data.val() === auth.uid) && (!newData.exists() || newData.val() === auth.uid)",
+    ".validate": "$username.matches(/^[a-z0-9_]{3,20}$/)"
+  }
+}
+
+यह केवल username index का हिस्सा है। मौजूदा users/directory rules भी बने रहने चाहिए।
+
+2) Message Edit/Delete/Reactions
+आपके screenshot में chats/$uid/$other/$message के स्तर पर write नियम
+नई message creation को ही अनुमति देता दिखता है (!data.exists())।
+इसलिए नया UI edit/delete/reaction writes को अस्वीकार कर सकता है।
+बिना पूरे मौजूदा JSON और emulator testing के उस write rule को बदलना सुरक्षित नहीं है।
+यह patch जानबूझकर chat write rule को नहीं बदलता। Rules को public मत करें।
+
+3) सुरक्षा
+- इस ZIP के UI में Edit/Delete/Reactions controls हैं, लेकिन आपके मौजूदा chat rules
+  अनुमति न दें तो वे काम नहीं करेंगे।
+- Username transaction को usernames node की ऊपर वाली rule चाहिए।
+- अभी app को E2EE-सुरक्षित न मानें; पुराने और नए messages plaintext हैं।
+- किसी को भी admin अधिकार देने वाला client-side switch शामिल नहीं है।
+- Push notification sender/backend इस ZIP में शामिल नहीं है।
+- Spark plan पर Cloud Storage upload उपलब्ध न होने के कारण video/arbitrary file upload नहीं है।
+- Rules Publish करने से पहले पूरा JSON validate करें और backup रखें।
