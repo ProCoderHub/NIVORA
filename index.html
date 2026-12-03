@@ -544,18 +544,43 @@ async function editMessage(messageId, currentText) {
     say("Message edit हो गया।");
   } catch(e) { say("Edit नहीं हुआ: " + (e.code || e.message)); }
 }
+
 async function deleteMessage(messageId) {
-  // Confirmation must happen before awaiting Firebase, while the tap is active.
-  if (!window.confirm("क्या अपना यह संदेश हटाना चाहते हैं?")) return;
-  if (!currentUser || !selectedFriend) { say("पहले Friend चुनिए।"); return; }
+  if (!currentUser || !selectedFriend) return;
+
+  if (!confirm("क्या यह Message दोनों तरफ से हमेशा के लिए Delete करना चाहते हैं?")) {
+    return;
+  }
+
   try {
-    const snap = await get(ref(db, `chats/${currentUser.uid}/${selectedFriend.uid}/${messageId}`));
+    const ownPath =
+      `chats/${currentUser.uid}/${selectedFriend.uid}/${messageId}`;
+
+    const friendPath =
+      `chats/${selectedFriend.uid}/${currentUser.uid}/${messageId}`;
+
+    // Message की ownership जाँचें
+    const snap = await get(ref(db, ownPath));
     const msg = snap.val();
-    if (!msg || msg.sender !== currentUser.uid || msg.deleted) { say("यह आपका सक्रिय संदेश नहीं है।"); return; }
-    await mirrorMessageUpdate(messageId, {text:null, media:null, deleted:true, deletedAt:Date.now()});
-    say("Message delete हो गया।");
-  } catch(e) { say("Delete नहीं हुआ: " + (e.code || e.message)); }
+
+    if (!msg || msg.sender !== currentUser.uid) {
+      throw new Error("आप केवल अपना Message Delete कर सकते हैं।");
+    }
+
+    // दोनों Chat से एक साथ पूरी तरह हटाएँ
+    const updates = {};
+    updates[ownPath] = null;
+    updates[friendPath] = null;
+
+    await update(ref(db), updates);
+
+    say("Message दोनों तरफ से Delete हो गया!");
+
+  } catch (error) {
+    say("Delete Error: " + error.message);
+  }
 }
+
 $("chatlog").addEventListener("click", event => {
   const target = event.target instanceof Element ? event.target : event.target.parentElement;
   if (!target) return;
