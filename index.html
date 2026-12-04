@@ -189,7 +189,7 @@ function startIncomingRingtone(mode = "audio") {
 
         gain.gain.setValueAtTime(0.0001, now + offset);
         gain.gain.exponentialRampToValueAtTime(
-          0.12, now + offset + 0.025
+          0.35, now + offset + 0.025
         );
         gain.gain.exponentialRampToValueAtTime(
           0.0001, now + offset + 0.22
