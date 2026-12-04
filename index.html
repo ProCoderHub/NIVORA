@@ -177,7 +177,7 @@ function startIncomingRingtone(mode="audio") {
       osc.type = selectedRingtone === "bell" ? "triangle" : "sine";
       osc.frequency.setValueAtTime(frequency, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.16, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.42, now + 0.025);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
       osc.connect(gain); gain.connect(ringtoneContext.destination);
       osc.start(now); osc.stop(now + 0.30);
@@ -199,6 +199,7 @@ function stopIncomingRingtone() {
 let currentUser = null;
 let profile = null;
 let selectedFriend = null;
+let chatClearCutoff = 0;
 let stopChat = null;
 let stopFriends = null;
 let stopRequests = null;
@@ -407,8 +408,16 @@ function listenRequests() {
   stopRequests = onValue(ref(db, "requests"), snapshot => renderRequests(snapshot.val() || {}), error => say("Requests read error: " + error.message));
 }
 
-function loadChat(friend) {
+async function loadChat(friend) {
   selectedFriend = friend;
+  chatClearCutoff = 0;
+  try {
+    const clearSnap = await get(ref(db, `chatClearedAt/${currentUser.uid}/${friend.uid}`));
+    if (selectedFriend?.uid !== friend.uid) return;
+    chatClearCutoff = Number(clearSnap.val() || 0);
+  } catch (error) {
+    say("Chat clear status नहीं पढ़ सका: " + (error.message || error));
+  }
   $("allClear").disabled = false;
   $('voiceCall').disabled = false;
   $('videoCall').disabled = false;
@@ -420,7 +429,8 @@ function loadChat(friend) {
   const messagesRef = query(ref(db, `chats/${currentUser.uid}/${friend.uid}`), limitToLast(100));
   stopChat = onValue(messagesRef, snapshot => {
     const messages = snapshot.val() || {};
-    $("chatlog").innerHTML = Object.entries(messages).sort((a,b) => (a[1].createdAt || 0) - (b[1].createdAt || 0)).map(([messageId,message]) => {
+    const visibleMessages = Object.entries(messages).filter(([, message]) => Number(message.createdAt || 0) > chatClearCutoff);
+    $("chatlog").innerHTML = visibleMessages.sort((a,b) => (a[1].createdAt || 0) - (b[1].createdAt || 0)).map(([messageId,message]) => {
       const mine = message.sender === currentUser.uid;
       const reactions = message.reactions || {};
       const counts = Object.entries(reactions).map(([emoji,users]) => {
@@ -681,9 +691,13 @@ $("allClear").onclick = async () => {
   const friendUid = selectedFriend.uid;
   if (!confirm("क्या आप अपनी तरफ़ की इस पूरी chat को हटाना चाहते हैं? दूसरे व्यक्ति की chat नहीं हटेगी।")) return;
   try {
+    const clearedAt = Date.now();
+    // Save a per-user cutoff first, so old mirrored messages stay hidden even if they reappear.
+    await set(ref(db, `chatClearedAt/${currentUser.uid}/${friendUid}`), clearedAt);
+    chatClearCutoff = clearedAt;
     await set(ref(db, `chats/${currentUser.uid}/${friendUid}`), null);
     $("chatlog").innerHTML = "";
-    say("आपकी तरफ़ की chat clear हो गई।");
+    say("आपकी तरफ़ की पुरानी chat clear हो गई। अब नए messages ही दिखेंगे।");
   } catch (error) { say("Chat clear नहीं हुई: " + (error.message || error)); }
 };
 $("sendmsg").onclick = sendMessage;
