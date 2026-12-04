@@ -8,23 +8,23 @@
   <title>NIVORA Messenger</title>
   <style>
     :root{color-scheme:dark;--bg:#080d1b;--panel:#111a30;--line:#293858;--text:#edf3ff;--muted:#9aabc9;--a:#8b7cff;--b:#35d6c2}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0,#1c2850 0,transparent 36%),var(--bg);color:var(--text);font:15px system-ui,sans-serif;min-height:100vh}
-    .wrap{max-width:1050px;margin:auto;padding:16px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0,#1c2850 0,transparent 36%),var(--bg);color:var(--text);font:17px system-ui,sans-serif;min-height:100vh}
+    .wrap{width:100%;max-width:1600px;margin:0 auto;padding:24px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
     .brand{font-size:26px;font-weight:850;letter-spacing:3px;background:linear-gradient(90deg,var(--a),var(--b));color:transparent;background-clip:text}
     .muted{color:var(--muted)}.small{font-size:12px}.status{min-height:24px;color:var(--b);overflow-wrap:anywhere}
-    .card{background:linear-gradient(145deg,#141e36,#0e172b);border:1px solid var(--line);border-radius:18px;padding:18px;margin:12px 0}
-    .grid{display:grid;grid-template-columns:1fr 1.4fr;gap:14px}.stack{display:grid;gap:9px}.row{display:flex;gap:8px;align-items:center}
+    .card{background:linear-gradient(145deg,#141e36,#0e172b);border:1px solid var(--line);border-radius:20px;padding:22px;margin:14px 0}
+    .grid{display:grid;grid-template-columns:minmax(300px,.85fr) minmax(0,1.65fr);gap:18px}.stack{display:grid;gap:9px}.row{display:flex;gap:8px;align-items:center}
     input{width:100%;min-width:0;background:#091226;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:12px;font:inherit}
-    button{border:0;border-radius:11px;padding:11px 15px;background:linear-gradient(90deg,#7568ed,#24bfae);color:white;font-weight:700}
+    button{border:0;border-radius:12px;padding:14px 18px;background:linear-gradient(90deg,#7568ed,#24bfae);color:white;font-weight:700}
     button.secondary{background:#243250;border:1px solid var(--line)}button.danger{background:#672c42}
     button:disabled{opacity:.5}.item{padding:11px;border:1px solid var(--line);border-radius:12px;margin:7px 0;background:#0b1428}
-    .chatlog{height:320px;overflow:auto;padding:10px;background:#091226;border:1px solid var(--line);border-radius:13px}
+    .chatlog{height: min(62vh,760px);overflow:auto;padding:10px;background:#091226;border:1px solid var(--line);border-radius:13px}
     .bubble{max-width:85%;padding:10px 12px;border-radius:14px;margin:7px 0;background:#202d4a;overflow-wrap:anywhere}.bubble img{display:block;max-width:min(260px,70vw);max-height:260px;object-fit:contain;border-radius:10px;margin-top:6px;cursor:pointer}
     .mine{margin-left:auto;background:#344079}.notice{padding:11px;border-radius:12px;background:#2b2544;color:#dcd6ff;font-size:13px}
     .hidden{display:none!important}.pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted)}
     
     .profilebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.avatar{width:54px;height:54px;border-radius:50%;object-fit:cover;background:#293858;border:2px solid var(--a);display:grid;place-items:center;font-weight:800;font-size:20px;cursor:pointer}.profile-actions{display:flex;gap:8px;flex:1;min-width:220px}.profile-actions input{max-width:240px}.chat-fullscreen{position:fixed!important;inset:0!important;z-index:50!important;margin:0!important;border-radius:0!important;width:100vw!important;height:100dvh!important;display:flex;flex-direction:column;padding:12px!important;background:#080d1b!important}.call-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.call-video{width:100%;max-height:42vh;background:#030611;border-radius:14px;display:none}.call-panel{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;background:#0b1428}.call-panel.active{display:block}.call-panel video{width:100%;max-height:35vh;object-fit:cover;border-radius:12px;background:#030611}.call-panel .row{flex-wrap:wrap}.chat-fullscreen .chatlog{flex:1;height:auto;min-height:0}.chat-fullscreen #chatTitle{margin:4px 0 12px}.chat-toolbar{display:flex;gap:8px;justify-content:space-between;align-items:center}.overlay{position:fixed;inset:0;z-index:100;background:#030611f5;display:none;align-items:center;justify-content:center;padding:16px}.overlay.open{display:flex}.overlay img{max-width:96vw;max-height:90dvh;object-fit:contain;border-radius:12px}.overlay button{position:absolute;top:16px;right:16px}.profile-edit{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.profile-edit input{flex:1;min-width:130px}
-    @media(max-width:760px){.grid{grid-template-columns:1fr}.wrap{padding:12px}.chatlog{height:260px}}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}.wrap{padding:8px}.card{padding:16px;margin:9px 0}.chatlog{height:55vh;min-height:360px}.brand{font-size:30px}body{font-size:16px}}
 
   
 /* NIVORA button interaction motion */
@@ -66,6 +66,16 @@ button:focus-visible{outline:2px solid var(--b);outline-offset:3px}
       <div class="profile-edit"><input id="displayname" maxlength="32" placeholder="अपना नाम"><input id="username" maxlength="20" placeholder="Username (a-z, 0-9, _)" autocomplete="off"><button id="saveprofile">Save profile</button><button id="chooseavatar" class="secondary">Change DP</button><input id="avatarfile" type="file" accept="image/*" class="hidden"></div>
       <div class="muted small">Username अभी प्रोफाइल में सेव होगा। Global uniqueness की गारंटी के लिए अलग सुरक्षित backend reservation अभी जरूरी है।</div>
     </div>
+    <div class="card settings-card">
+      <details id="appSettings">
+        <summary>⚙️ Settings <span class="muted small">Notifications · Incoming ringtone · Sound</span></summary>
+        <div class="settings-content">
+          <div class="setting-row"><button id="enableNotifications" class="secondary" type="button">🔔 Enable notifications</button><span id="notificationStatus" class="muted small">Notifications not enabled</span></div>
+          <div class="setting-row"><label for="ringtoneChoice">Incoming ringtone song</label><select id="ringtoneChoice" aria-label="Choose ringtone"><option value="classic">Classic</option><option value="digital">Digital</option><option value="bell">Bell</option><option value="pulse">Pulse</option><option value="double">Double tone</option></select><button id="testRingtone" class="secondary" type="button">▶ Test ringtone</button><button id="stopRingtoneTest" class="secondary" type="button">■ Stop</button></div>
+          <div class="setting-row"><label for="ringtoneVolume">Ringtone volume: <strong id="ringtoneVolumeLabel">500%</strong></label><input id="ringtoneVolume" type="range" min="100" max="500" step="25" value="500"><span class="muted small">फोन का media volume भी बढ़ाएँ।</span></div>
+        </div>
+      </details>
+    </div>
     <div class="grid">
       <aside>
         <div class="card"><h3>Add friend</h3><div class="stack">
@@ -79,8 +89,6 @@ button:focus-visible{outline:2px solid var(--b);outline-offset:3px}
         <div class="card" id="chatCard">
           <div class="chat-toolbar"><h3 id="chatTitle">Choose a friend</h3><button id="expandchat" class="secondary">⛶ Full screen</button></div>
           <div class="call-actions"><button id="voiceCall" class="secondary" disabled>☎ Voice Call</button><button id="videoCall" class="secondary" disabled>▣ Video Call</button></div>
-          <div class="call-actions"><button id="enableNotifications" class="secondary" type="button">🔔 Enable notifications</button><span id="notificationStatus" class="muted small">Notifications not enabled</span></div>
-          <div class="call-actions" style="align-items:center"><label for="ringtoneChoice" class="small">Incoming ringtone</label><select id="ringtoneChoice" aria-label="Choose ringtone" style="max-width:170px"><option value="classic">Classic</option><option value="digital">Digital</option><option value="bell">Bell</option><option value="pulse">Pulse</option><option value="double">Double tone</option></select><button id="testRingtone" class="secondary" type="button">▶ Test</button><button id="stopRingtoneTest" class="secondary" type="button">■ Stop</button></div>
           <div class="call-actions"><button id="allClear" class="danger" type="button" disabled>Clear this chat</button><span class="muted small">यह केवल आपकी तरफ़ की chat हटाएगा।</span></div>
           <div id="callPanel" class="call-panel hidden"><div id="callStatus" class="muted">Call status</div><video id="remoteVideo" autoplay playsinline></video><video id="localVideo" autoplay playsinline muted></video><div class="row"><button id="acceptCall">Accept</button><button id="rejectCall" class="danger">Reject</button><button id="toggleMic" class="secondary">Mic off</button><button id="toggleCamera" class="secondary">Camera off</button><button id="endCall" class="danger">End call</button></div></div>
           <div id="chatlog" class="chatlog"></div>
@@ -150,8 +158,16 @@ const ringtonePatterns = {
   double: [740, 740, 988, 988]
 };
 let selectedRingtone = localStorage.getItem("nivoraRingtone") || "classic";
+let ringtoneVolume = Math.min(500, Math.max(100, Number(localStorage.getItem("nivoraRingtoneVolume") || 500)));
 if (!ringtonePatterns[selectedRingtone]) selectedRingtone = "classic";
 $("ringtoneChoice").value = selectedRingtone;
+$("ringtoneVolume").value = String(ringtoneVolume);
+$("ringtoneVolumeLabel").textContent = ringtoneVolume + "%";
+$("ringtoneVolume").addEventListener("input", () => {
+  ringtoneVolume = Number($("ringtoneVolume").value);
+  $("ringtoneVolumeLabel").textContent = ringtoneVolume + "%";
+  localStorage.setItem("nivoraRingtoneVolume", String(ringtoneVolume));
+});
 $("ringtoneChoice").addEventListener("change", () => {
   selectedRingtone = $("ringtoneChoice").value;
   localStorage.setItem("nivoraRingtone", selectedRingtone);
@@ -173,7 +189,7 @@ function startIncomingRingtone(mode="audio") {
     ringtoneCompressor.attack.setValueAtTime(0.003, ringtoneContext.currentTime);
     ringtoneCompressor.release.setValueAtTime(0.18, ringtoneContext.currentTime);
     const ringtoneMaster = ringtoneContext.createGain();
-    ringtoneMaster.gain.setValueAtTime(5, ringtoneContext.currentTime);
+    ringtoneMaster.gain.setValueAtTime(ringtoneVolume / 100, ringtoneContext.currentTime);
     ringtoneCompressor.connect(ringtoneMaster);
     ringtoneMaster.connect(ringtoneContext.destination);
     let noteIndex = 0;
