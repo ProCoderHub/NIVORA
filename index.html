@@ -3,10 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-
-<link rel="manifest" href="/NIVORA/manifest.json">
-<meta name="theme-color" content="#10172d">
-  
+  <meta name="theme-color" content="#0b1020">
+  <link rel="manifest" href="./manifest.json">
   <title>NIVORA Messenger</title>
   <style>
     :root{color-scheme:dark;--bg:#080d1b;--panel:#111a30;--line:#293858;--text:#edf3ff;--muted:#9aabc9;--a:#8b7cff;--b:#35d6c2}
@@ -81,6 +79,7 @@ button:focus-visible{outline:2px solid var(--b);outline-offset:3px}
         <div class="card" id="chatCard">
           <div class="chat-toolbar"><h3 id="chatTitle">Choose a friend</h3><button id="expandchat" class="secondary">⛶ Full screen</button></div>
           <div class="call-actions"><button id="voiceCall" class="secondary" disabled>☎ Voice Call</button><button id="videoCall" class="secondary" disabled>▣ Video Call</button></div>
+          <div class="call-actions"><button id="enableNotifications" class="secondary" type="button">🔔 Enable notifications</button><span id="notificationStatus" class="muted small">Notifications not enabled</span></div>
           <div id="callPanel" class="call-panel hidden"><div id="callStatus" class="muted">Call status</div><video id="remoteVideo" autoplay playsinline></video><video id="localVideo" autoplay playsinline muted></video><div class="row"><button id="acceptCall">Accept</button><button id="rejectCall" class="danger">Reject</button><button id="toggleMic" class="secondary">Mic off</button><button id="toggleCamera" class="secondary">Camera off</button><button id="endCall" class="danger">End call</button></div></div>
           <div id="chatlog" class="chatlog"></div>
           <div class="row" style="margin-top:9px"><input id="message" placeholder="Write a message…" maxlength="4000"><button id="attachImage" class="secondary" type="button">Photo</button><input id="imageFile" type="file" accept="image/*" class="hidden"><button id="sendmsg">Send</button></div><div class="muted small" id="friendPresence">Friend status unavailable</div>
@@ -97,6 +96,7 @@ button:focus-visible{outline:2px solid var(--b);outline-offset:3px}
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { getDatabase, ref, get, set, update, onValue, push, query, limitToLast, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+import { getMessaging, getToken, isSupported } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-messaging.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyASh2Due4edOqk4Dqyk5FiiWpmYKOYTtnA",
@@ -114,6 +114,62 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;",
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+// Firebase Cloud Messaging: public VAPID key supplied by the app owner.
+const VAPID_PUBLIC_KEY = "BKgBYEjXfqdv4o15c5BYASRCbFmFujCC8cfCX7MT5UKd-UkmLyAVfdzaq81glNa_CpQNGCyPTSRPb4qMbkrtpgA";
+let messaging = null;
+let notificationServiceWorker = null;
+let ringtoneContext = null;
+let ringtoneTimer = null;
+
+async function enablePushNotifications() {
+  if (!currentUser) { say("पहले NIVORA में login करें।"); return; }
+  try {
+    if (!(await isSupported())) throw new Error("इस browser में Firebase push messaging supported नहीं है।");
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") throw new Error("Notification permission allow नहीं हुई। Browser settings में Notifications allow करें।");
+    notificationServiceWorker = await navigator.serviceWorker.register("./firebase-messaging-sw.js", {scope:"./"});
+    messaging = getMessaging(app);
+    const token = await getToken(messaging, {vapidKey:VAPID_PUBLIC_KEY, serviceWorkerRegistration:notificationServiceWorker});
+    if (!token) throw new Error("FCM token नहीं मिला। Page reload करके फिर कोशिश करें।");
+    await set(ref(db, `users/${currentUser.uid}/fcmTokens/${token}`), true);
+    $("notificationStatus").textContent = "Notifications enabled on this device";
+    say("इस device पर notifications चालू हो गए। दूसरे device पर भी enable करना होगा।");
+  } catch (error) {
+    $("notificationStatus").textContent = "Notifications setup failed";
+    say("Notification setup: " + (error.message || error));
+  }
+}
+
+function startIncomingRingtone(mode="audio") {
+  stopIncomingRingtone();
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    ringtoneContext = new AudioCtx();
+    const playTone = () => {
+      if (!ringtoneContext) return;
+      const now = ringtoneContext.currentTime;
+      [0, 0.32].forEach(offset => {
+        const osc = ringtoneContext.createOscillator();
+        const gain = ringtoneContext.createGain();
+        osc.type = "sine";
+        osc.frequency.value = mode === "video" ? 880 : 660;
+        gain.gain.setValueAtTime(0.0001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + offset + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.22);
+        osc.connect(gain); gain.connect(ringtoneContext.destination);
+        osc.start(now + offset); osc.stop(now + offset + 0.24);
+      });
+    };
+    playTone();
+    ringtoneTimer = setInterval(playTone, 1800);
+  } catch (error) { console.warn("Ringtone unavailable:", error); }
+}
+function stopIncomingRingtone() {
+  if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
+  if (ringtoneContext) { ringtoneContext.close().catch(()=>{}); ringtoneContext = null; }
+}
+
 let currentUser = null;
 let profile = null;
 let selectedFriend = null;
@@ -352,7 +408,7 @@ function loadChat(friend) {
           <button type="button" data-react="${messageId}" data-emoji="👍">👍</button>
           <button type="button" data-react="${messageId}" data-emoji="❤️">❤️</button>
           <button type="button" data-react="${messageId}" data-emoji="😂">😂</button>
-          ${mine && !message.deleted ? `<button type="button" data-edit="${messageId}" data-edit-text="${esc(message.text || "")}">Edit</button><button type="button" data-delete="${messageId}">Delete</button>` : ""}
+          ${mine && !message.deleted ? `<button type="button" data-edit="${messageId}">Edit</button><button type="button" data-delete="${messageId}">Delete</button>` : ""}
         </div></div>`;
     }).join("");
     $("chatlog").querySelectorAll('[data-photo-message]').forEach(img => img.addEventListener('click', () => openPhoto(img.src)));
@@ -428,6 +484,7 @@ async function startCall(mode) {
 }
 async function acceptIncomingCall() {
   if (!activeCall || !activeCall.incoming) return;
+  stopIncomingRingtone();
   try {
     localStream = await ensureMedia(callMode);
     $('localVideo').srcObject=localStream; $('localVideo').style.display=callMode==='video'?'block':'none';
@@ -443,10 +500,12 @@ async function acceptIncomingCall() {
 }
 async function rejectIncomingCall() {
   if (!activeCall?.incoming) return;
+  stopIncomingRingtone();
   try { await update(ref(db,`calls/${currentUser.uid}/${activeCall.id}`),{status:'rejected',endedAt:Date.now()}); } catch(e) { say(e.message); }
   cleanupCall(false);
 }
 async function endCall() {
+  stopIncomingRingtone();
   if (activeCall) {
     const path=activeCall.incoming?`calls/${currentUser.uid}/${activeCall.id}`:`calls/${activeCall.callee}/${activeCall.id}`;
     try { await update(ref(db,path),{status:'ended',endedAt:Date.now()}); } catch(e) { say('Call end update: '+e.message); }
@@ -454,6 +513,7 @@ async function endCall() {
   cleanupCall(false);
 }
 function cleanupCall(updateStatus=false) {
+  stopIncomingRingtone();
   if (stopActiveCall) { stopActiveCall(); stopActiveCall=null; }
   if (peer) { peer.close(); peer=null; }
   if (localStream) { localStream.getTracks().forEach(t=>t.stop()); localStream=null; }
@@ -466,11 +526,13 @@ function listenIncomingCalls() {
     const incoming=calls.find(c=>c && c.status==='ringing' && c.callee===currentUser.uid && c.caller!==currentUser.uid);
     if (!incoming || activeCall) return;
     activeCall={...incoming,incoming:true}; callMode=incoming.mode||'audio';
+    startIncomingRingtone(callMode);
     $('acceptCall').classList.remove('hidden'); $('remoteVideo').style.display=callMode==='video'?'block':'none';
     showCallPanel(`${incoming.callerName||'Friend'} से ${callMode==='video'?'Video':'Voice'} Call आ रही है`);
     $('acceptCall').textContent='Accept';
   },error=>say('Incoming call error: '+error.message));
 }
+$('enableNotifications').onclick=enablePushNotifications;
 $('voiceCall').onclick=()=>startCall('audio');
 $('videoCall').onclick=()=>startCall('video');
 $('acceptCall').onclick=acceptIncomingCall;
@@ -517,8 +579,10 @@ async function sendMessage() {
 async function mirrorMessageUpdate(messageId, patch) {
   if (!currentUser || !selectedFriend) return;
   const paths = {};
-  paths[`chats/${currentUser.uid}/${selectedFriend.uid}/${messageId}`] = patch;
-  paths[`chats/${selectedFriend.uid}/${currentUser.uid}/${messageId}`] = patch;
+  for (const [field, value] of Object.entries(patch)) {
+    paths[`chats/${currentUser.uid}/${selectedFriend.uid}/${messageId}/${field}`] = value;
+    paths[`chats/${selectedFriend.uid}/${currentUser.uid}/${messageId}/${field}`] = value;
+  }
   await update(ref(db), paths);
 }
 async function reactToMessage(messageId, emoji) {
@@ -531,67 +595,32 @@ async function reactToMessage(messageId, emoji) {
     await update(ref(db), patch);
   } catch (e) { say("Reaction नहीं लगी: " + e.message); }
 }
-async function editMessage(messageId, currentText) {
-  // Open prompt synchronously during the tap. Mobile browsers may block prompt()
-  // if it is called only after an asynchronous Firebase read.
-  const revised = window.prompt("अपना संदेश बदलें:", currentText || "");
-  if (revised === null) return;
-  if (!revised.trim() || revised.length > 4000) { say("संदेश 1 से 4000 अक्षर का रखें।"); return; }
-  if (!currentUser || !selectedFriend) { say("पहले Friend चुनिए।"); return; }
+async function editMessage(messageId) {
   try {
     const snap = await get(ref(db, `chats/${currentUser.uid}/${selectedFriend.uid}/${messageId}`));
     const msg = snap.val();
-    if (!msg || msg.sender !== currentUser.uid || msg.deleted) { say("यह आपका सक्रिय संदेश नहीं है।"); return; }
+    if (!msg || msg.sender !== currentUser.uid || msg.deleted) return;
+    const revised = prompt("अपना संदेश बदलें:", msg.text || "");
+    if (revised === null) return;
+    if (!revised.trim() || revised.length > 4000) { say("संदेश 1 से 4000 अक्षर का रखें।"); return; }
     await mirrorMessageUpdate(messageId, {text: revised.trim(), editedAt: Date.now()});
     say("Message edit हो गया।");
-  } catch(e) { say("Edit नहीं हुआ: " + (e.code || e.message)); }
+  } catch(e) { say("Edit नहीं हुआ: " + e.message); }
 }
-
 async function deleteMessage(messageId) {
-  if (!currentUser || !selectedFriend) return;
-
-  if (!confirm("क्या यह Message दोनों तरफ से हमेशा के लिए Delete करना चाहते हैं?")) {
-    return;
-  }
-
+  if (!confirm("क्या अपना यह संदेश हटाना चाहते हैं?")) return;
   try {
-    const ownPath =
-      `chats/${currentUser.uid}/${selectedFriend.uid}/${messageId}`;
-
-    const friendPath =
-      `chats/${selectedFriend.uid}/${currentUser.uid}/${messageId}`;
-
-    // Message की ownership जाँचें
-    const snap = await get(ref(db, ownPath));
-    const msg = snap.val();
-
-    if (!msg || msg.sender !== currentUser.uid) {
-      throw new Error("आप केवल अपना Message Delete कर सकते हैं।");
-    }
-
-    // दोनों Chat से एक साथ पूरी तरह हटाएँ
-    const updates = {};
-    updates[ownPath] = null;
-    updates[friendPath] = null;
-
-    await update(ref(db), updates);
-
-    say("Message दोनों तरफ से Delete हो गया!");
-
-  } catch (error) {
-    say("Delete Error: " + error.message);
-  }
+    await mirrorMessageUpdate(messageId, {text:null, media:null, deleted:true, deletedAt:Date.now()});
+    say("Message delete हो गया।");
+  } catch(e) { say("Delete नहीं हुआ: " + e.message); }
 }
-
 $("chatlog").addEventListener("click", event => {
-  const target = event.target instanceof Element ? event.target : event.target.parentElement;
-  if (!target) return;
-  const react = target.closest("[data-react]");
-  const edit = target.closest("[data-edit]");
-  const del = target.closest("[data-delete]");
-  if (react && selectedFriend) { event.preventDefault(); reactToMessage(react.dataset.react, react.dataset.emoji); }
-  if (edit && selectedFriend) { event.preventDefault(); editMessage(edit.dataset.edit, edit.dataset.editText || ""); }
-  if (del && selectedFriend) { event.preventDefault(); deleteMessage(del.dataset.delete); }
+  const react = event.target.closest("[data-react]");
+  const edit = event.target.closest("[data-edit]");
+  const del = event.target.closest("[data-delete]");
+  if (react && selectedFriend) reactToMessage(react.dataset.react, react.dataset.emoji);
+  if (edit && selectedFriend) editMessage(edit.dataset.edit);
+  if (del && selectedFriend) deleteMessage(del.dataset.delete);
 });
 
 $("signup").onclick = async () => {
