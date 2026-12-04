@@ -140,35 +140,94 @@ async function enablePushNotifications() {
   }
 }
 
-function startIncomingRingtone(mode="audio") {
-  stopIncomingRingtone();
+
+function unlockRingtoneAudio() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    ringtoneContext = new AudioCtx();
+
+    if (!ringtoneContext || ringtoneContext.state === "closed") {
+      ringtoneContext = new AudioCtx();
+    }
+
+    if (ringtoneContext.state === "suspended") {
+      ringtoneContext.resume().catch(error =>
+        console.warn("Audio resume failed:", error)
+      );
+    }
+  } catch (error) {
+    console.warn("Audio unlock failed:", error);
+  }
+}
+
+// पहली बार स्क्रीन पर tap करने पर audio unlock करें
+["pointerdown", "touchstart", "keydown"].forEach(eventName => {
+  document.addEventListener(eventName, unlockRingtoneAudio, {
+    once: true,
+    passive: true
+  });
+});
+
+function startIncomingRingtone(mode = "audio") {
+  stopIncomingRingtone();
+
+  try {
+    unlockRingtoneAudio();
+
     const playTone = () => {
-      if (!ringtoneContext) return;
+      if (!ringtoneContext ||
+          ringtoneContext.state !== "running") return;
+
       const now = ringtoneContext.currentTime;
+
       [0, 0.32].forEach(offset => {
         const osc = ringtoneContext.createOscillator();
         const gain = ringtoneContext.createGain();
+
         osc.type = "sine";
         osc.frequency.value = mode === "video" ? 880 : 660;
+
         gain.gain.setValueAtTime(0.0001, now + offset);
-        gain.gain.exponentialRampToValueAtTime(0.12, now + offset + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.22);
-        osc.connect(gain); gain.connect(ringtoneContext.destination);
-        osc.start(now + offset); osc.stop(now + offset + 0.24);
+        gain.gain.exponentialRampToValueAtTime(
+          0.12, now + offset + 0.025
+        );
+        gain.gain.exponentialRampToValueAtTime(
+          0.0001, now + offset + 0.22
+        );
+
+        osc.connect(gain);
+        gain.connect(ringtoneContext.destination);
+
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.24);
       });
     };
-    playTone();
+
+    if (ringtoneContext.state === "running") {
+      playTone();
+    } else {
+      ringtoneContext.resume().then(() => {
+        playTone();
+      }).catch(error => {
+        console.warn("Ringtone could not start:", error);
+      });
+    }
+
     ringtoneTimer = setInterval(playTone, 1800);
-  } catch (error) { console.warn("Ringtone unavailable:", error); }
+
+  } catch (error) {
+    console.warn("Ringtone unavailable:", error);
+  }
 }
+
 function stopIncomingRingtone() {
-  if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
-  if (ringtoneContext) { ringtoneContext.close().catch(()=>{}); ringtoneContext = null; }
+  if (ringtoneTimer) {
+    clearInterval(ringtoneTimer);
+    ringtoneTimer = null;
+  }
+  // AudioContext बंद नहीं करेंगे, ताकि अगली call पर दोबारा इस्तेमाल हो।
 }
+
 
 let currentUser = null;
 let profile = null;
