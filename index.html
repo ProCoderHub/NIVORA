@@ -80,6 +80,8 @@ button:focus-visible{outline:2px solid var(--b);outline-offset:3px}
           <div class="chat-toolbar"><h3 id="chatTitle">Choose a friend</h3><button id="expandchat" class="secondary">⛶ Full screen</button></div>
           <div class="call-actions"><button id="voiceCall" class="secondary" disabled>☎ Voice Call</button><button id="videoCall" class="secondary" disabled>▣ Video Call</button></div>
           <div class="call-actions"><button id="enableNotifications" class="secondary" type="button">🔔 Enable notifications</button><span id="notificationStatus" class="muted small">Notifications not enabled</span></div>
+          <div class="call-actions" style="align-items:center"><label for="ringtoneChoice" class="small">Incoming ringtone</label><select id="ringtoneChoice" aria-label="Choose ringtone" style="max-width:170px"><option value="classic">Classic</option><option value="digital">Digital</option><option value="bell">Bell</option><option value="pulse">Pulse</option><option value="double">Double tone</option></select><button id="testRingtone" class="secondary" type="button">▶ Test</button><button id="stopRingtoneTest" class="secondary" type="button">■ Stop</button></div>
+          <div class="call-actions"><button id="allClear" class="danger" type="button" disabled>Clear this chat</button><span class="muted small">यह केवल आपकी तरफ़ की chat हटाएगा।</span></div>
           <div id="callPanel" class="call-panel hidden"><div id="callStatus" class="muted">Call status</div><video id="remoteVideo" autoplay playsinline></video><video id="localVideo" autoplay playsinline muted></video><div class="row"><button id="acceptCall">Accept</button><button id="rejectCall" class="danger">Reject</button><button id="toggleMic" class="secondary">Mic off</button><button id="toggleCamera" class="secondary">Camera off</button><button id="endCall" class="danger">End call</button></div></div>
           <div id="chatlog" class="chatlog"></div>
           <div class="row" style="margin-top:9px"><input id="message" placeholder="Write a message…" maxlength="4000"><button id="attachImage" class="secondary" type="button">Photo</button><input id="imageFile" type="file" accept="image/*" class="hidden"><button id="sendmsg">Send</button></div><div class="muted small" id="friendPresence">Friend status unavailable</div>
@@ -140,92 +142,57 @@ async function enablePushNotifications() {
   }
 }
 
+const ringtonePatterns = {
+  classic: [660, 880, 660, 880],
+  digital: [880, 1175, 880, 1175],
+  bell: [1046, 784, 1046, 784],
+  pulse: [523, 659, 784, 988],
+  double: [740, 740, 988, 988]
+};
+let selectedRingtone = localStorage.getItem("nivoraRingtone") || "classic";
+if (!ringtonePatterns[selectedRingtone]) selectedRingtone = "classic";
+$("ringtoneChoice").value = selectedRingtone;
+$("ringtoneChoice").addEventListener("change", () => {
+  selectedRingtone = $("ringtoneChoice").value;
+  localStorage.setItem("nivoraRingtone", selectedRingtone);
+  say("Ringtone saved: " + selectedRingtone);
+});
 
-function unlockRingtoneAudio() {
+function startIncomingRingtone(mode="audio") {
+  stopIncomingRingtone();
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-
-    if (!ringtoneContext || ringtoneContext.state === "closed") {
-      ringtoneContext = new AudioCtx();
-    }
-
-    if (ringtoneContext.state === "suspended") {
-      ringtoneContext.resume().catch(error =>
-        console.warn("Audio resume failed:", error)
-      );
-    }
-  } catch (error) {
-    console.warn("Audio unlock failed:", error);
-  }
-}
-
-// पहली बार स्क्रीन पर tap करने पर audio unlock करें
-["pointerdown", "touchstart", "keydown"].forEach(eventName => {
-  document.addEventListener(eventName, unlockRingtoneAudio, {
-    once: true,
-    passive: true
-  });
-});
-
-function startIncomingRingtone(mode = "audio") {
-  stopIncomingRingtone();
-
-  try {
-    unlockRingtoneAudio();
-
+    ringtoneContext = new AudioCtx();
+    if (ringtoneContext.state === "suspended") ringtoneContext.resume();
+    let noteIndex = 0;
     const playTone = () => {
-      if (!ringtoneContext ||
-          ringtoneContext.state !== "running") return;
-
+      if (!ringtoneContext) return;
       const now = ringtoneContext.currentTime;
-
-      [0, 0.32].forEach(offset => {
-        const osc = ringtoneContext.createOscillator();
-        const gain = ringtoneContext.createGain();
-
-        osc.type = "sine";
-        osc.frequency.value = mode === "video" ? 880 : 660;
-
-        gain.gain.setValueAtTime(0.0001, now + offset);
-        gain.gain.exponentialRampToValueAtTime(
-          0.50, now + offset + 0.025
-        );
-        gain.gain.exponentialRampToValueAtTime(
-          0.0001, now + offset + 0.22
-        );
-
-        osc.connect(gain);
-        gain.connect(ringtoneContext.destination);
-
-        osc.start(now + offset);
-        osc.stop(now + offset + 0.24);
-      });
+      const pattern = ringtonePatterns[selectedRingtone] || ringtonePatterns.classic;
+      const frequency = pattern[noteIndex % pattern.length] * (mode === "video" ? 1.12 : 1);
+      noteIndex++;
+      const osc = ringtoneContext.createOscillator();
+      const gain = ringtoneContext.createGain();
+      osc.type = selectedRingtone === "bell" ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(frequency, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      osc.connect(gain); gain.connect(ringtoneContext.destination);
+      osc.start(now); osc.stop(now + 0.30);
     };
-
-    if (ringtoneContext.state === "running") {
-      playTone();
-    } else {
-      ringtoneContext.resume().then(() => {
-        playTone();
-      }).catch(error => {
-        console.warn("Ringtone could not start:", error);
-      });
-    }
-
-    ringtoneTimer = setInterval(playTone, 1800);
-
-  } catch (error) {
-    console.warn("Ringtone unavailable:", error);
-  }
+    playTone();
+    ringtoneTimer = setInterval(playTone, 420);
+  } catch (error) { console.warn("Ringtone unavailable:", error); }
 }
-
 function stopIncomingRingtone() {
-  if (ringtoneTimer) {
-    clearInterval(ringtoneTimer);
-    ringtoneTimer = null;
+  if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
+  if (ringtoneContext) {
+    const oldContext = ringtoneContext;
+    ringtoneContext = null;
+    oldContext.close().catch(() => {});
   }
-  // AudioContext बंद नहीं करेंगे, ताकि अगली call पर दोबारा इस्तेमाल हो।
 }
 
 
@@ -442,6 +409,7 @@ function listenRequests() {
 
 function loadChat(friend) {
   selectedFriend = friend;
+  $("allClear").disabled = false;
   $('voiceCall').disabled = false;
   $('videoCall').disabled = false;
   $("chatTitle").textContent = friend.name || friend.username || friend.id;
@@ -705,6 +673,18 @@ $("photoViewer").onclick = event => { if (event.target.id === "photoViewer") $("
 $("expandchat").onclick = () => {
   const full = $("chatCard").classList.toggle("chat-fullscreen");
   $("expandchat").textContent = full ? "✕ Close full screen" : "⛶ Full screen";
+};
+$("testRingtone").onclick = () => startIncomingRingtone("audio");
+$("stopRingtoneTest").onclick = stopIncomingRingtone;
+$("allClear").onclick = async () => {
+  if (!currentUser || !selectedFriend) return;
+  const friendUid = selectedFriend.uid;
+  if (!confirm("क्या आप अपनी तरफ़ की इस पूरी chat को हटाना चाहते हैं? दूसरे व्यक्ति की chat नहीं हटेगी।")) return;
+  try {
+    await set(ref(db, `chats/${currentUser.uid}/${friendUid}`), null);
+    $("chatlog").innerHTML = "";
+    say("आपकी तरफ़ की chat clear हो गई।");
+  } catch (error) { say("Chat clear नहीं हुई: " + (error.message || error)); }
 };
 $("sendmsg").onclick = sendMessage;
 $("attachImage").onclick = () => $("imageFile").click();
