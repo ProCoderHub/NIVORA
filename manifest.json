@@ -1,4 +1,3 @@
-
 {
   "id": "/NIVORA/",
   "name": "NIVORA - Private Chat",
@@ -23,5 +22,8 @@
       "type": "image/png",
       "purpose": "any"
     }
+  ],
+  "display_override": [
+    "window-controls-overlay"
   ]
 }
